@@ -1,6 +1,6 @@
 [package]
 name = "ccgotchi"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "A Claude Code & Antigravity CLI statusline with usage progress bars (5h / weekly / context) and an animated ASCII pet that gets sick when you burn through your quota."
 license = "MIT"
