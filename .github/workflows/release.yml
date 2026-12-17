@@ -94,7 +94,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item target/release/ccgotchi-app.exe $stage/
           Copy-Item target/release/ccgotchi.exe $stage/
-          "Run ccgotchi-app.exe - it adds a tray icon and wires the pet statusline into Claude Code. Keep ccgotchi.exe next to it." | Out-File -Encoding utf8 $stage/README.txt
+          "Run ccgotchi-app.exe - it adds a tray icon and wires the pet statusline into Claude Code and/or Antigravity CLI. Keep ccgotchi.exe next to it." | Out-File -Encoding utf8 $stage/README.txt
           Compress-Archive -Force -Path "$stage/*" -DestinationPath "ccgotchi-app-windows-x64.zip"
       - uses: actions/upload-artifact@v4
         with:
