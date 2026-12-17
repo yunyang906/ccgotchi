@@ -5,12 +5,15 @@
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 
 use ccgotchi as cc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
     image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
     tray::TrayIconBuilder,
     AppHandle, Manager, Wry,
 };
+
+static QUITTING: AtomicBool = AtomicBool::new(false);
 
 // option keys (+ emoji / symbol where applicable)
 const PETS: [(&str, &str); 19] = [
@@ -285,6 +288,7 @@ fn main() {
                     let id = event.id.as_ref();
                     match id {
                         "quit" => {
+                            QUITTING.store(true, Ordering::SeqCst);
                             app.exit(0);
                             return;
                         }
@@ -353,8 +357,12 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("failed to start ccgotchi")
         .run(|_app, event| {
-            if let tauri::RunEvent::ExitRequested { api, .. } = event {
-                api.prevent_exit();
+            if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
+                // Keep the tray app alive when windows close (`code.is_none()`),
+                // but allow explicit `app.exit(0)` (e.g. clicking Quit in the tray).
+                if code.is_none() && !QUITTING.load(Ordering::SeqCst) {
+                    api.prevent_exit();
+                }
             }
         });
 }
