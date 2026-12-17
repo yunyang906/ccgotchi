@@ -2,7 +2,7 @@
 name = "ccgotchi-app"
 version = "0.1.0"
 edition = "2021"
-description = "ccgotchi tray app — configure your Claude Code pet statusline from the menu bar"
+description = "ccgotchi tray app — configure your Claude Code & Antigravity CLI pet statusline from the menu bar"
 
 [[bin]]
 name = "ccgotchi-app"

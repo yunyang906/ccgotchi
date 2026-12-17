@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  A <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a> <b>statusline</b> with usage progress bars and an animated ASCII <b>pet</b> — a little Tamagotchi for your terminal.
+  A <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a> &amp; <a href="https://antigravity.google/docs/cli/statusline">Antigravity CLI</a> (<code>agy</code>) <b>statusline</b> with usage progress bars and an animated ASCII <b>pet</b> — a little Tamagotchi for your terminal.
 </p>
 
 The pet stays happy while you have headroom and gets sick as you burn through your quota. 18 species, plus a hidden **shiny** (rainbow) mode.
@@ -16,11 +16,11 @@ The pet stays happy while you have headroom and gets sick as you burn through yo
   <img src="assets/demo.svg" alt="ccgotchi statusline demo" width="900">
 </p>
 
-It reads the JSON Claude Code hands to status-line commands and prints one (multi-)line. No daemon, no telemetry — a single tiny binary.
+It reads the JSON Claude Code or Antigravity CLI hands to status-line commands and prints one (multi-)line. No daemon, no telemetry — a single tiny binary.
 
 ## Features
 
-- **Usage bars** for the **5-hour** and **7-day (weekly)** rate-limit windows (Pro/Max), with a **reset countdown**.
+- **Usage bars** for the **5-hour** and **7-day (weekly)** rate-limit windows (Pro/Max/Ultra), with a **reset countdown** — on Antigravity CLI it automatically matches the active model's quota group (`gemini-*` vs `3p-*`).
 - **Context window** bar (works on API mode too, where there are no 5h/weekly windows — those segments are auto-omitted).
 - **An animated pet** pinned to the right. Its face/health = `100 − your most-used window`, so it visibly reacts as you work. Eyes blink, mouth moves; it re-animates every second.
 - **18 species** (the Claude Buddy roster): cat, chonk, rabbit, duck, goose, owl, penguin, turtle, snail, dragon, octopus, axolotl, ghost, robot, blob, cactus, mushroom, capybara.
@@ -45,25 +45,32 @@ cargo build --release --workspace
 open build/ccgotchi.app
 ```
 
-Launching it wires the statusline into Claude Code automatically and adds a 🐈
+Launching it wires the statusline into your detected CLI(s) (Claude Code and/or Antigravity CLI) automatically and adds a 🐈
 menu-bar icon. From the menu: pick a pet, toggle ✨ shiny, change bar style /
-colors / language — changes apply live. "Restore (uninstall)" undoes it.
+colors / language, or toggle individual CLIs under **Targets** — changes apply live. "Restore (uninstall)" undoes it.
 
 ### CLI (any platform)
 
 ```bash
 cargo install --git https://github.com/yunyang906/ccgotchi ccgotchi
-ccgotchi setup       # wire the statusline into ~/.claude/settings.json
-ccgotchi restore     # undo (restores your previous statusLine)
+ccgotchi setup            # auto-detect and wire into Claude Code and/or Antigravity CLI
+ccgotchi setup agy        # install for Antigravity CLI (~/.gemini/antigravity-cli/settings.json) only
+ccgotchi setup claude     # install for Claude Code (~/.claude/settings.json) only
+ccgotchi restore          # undo (restores your previous statusLine)
 ```
 
 `setup` writes (backing up any existing statusLine):
 
-```json
-{ "statusLine": { "type": "command", "command": "ccgotchi statusline", "refreshInterval": 1 } }
-```
+- **Claude Code** (`~/.claude/settings.json`):
+  ```json
+  { "statusLine": { "type": "command", "command": "ccgotchi statusline", "refreshInterval": 1 } }
+  ```
+- **Antigravity CLI** (`~/.gemini/antigravity-cli/settings.json`):
+  ```json
+  { "statusLine": { "type": "command", "command": "ccgotchi statusline", "enabled": true } }
+  ```
 
-`refreshInterval: 1` lets the pet keep animating while idle. Open a new Claude Code session (or wait a second) to see it.
+`refreshInterval: 1` lets the pet keep animating while idle in Claude Code; Antigravity CLI re-runs the status line automatically on agent state changes. Open a new session (or wait a second) to see it. You can also wire it inside `agy` directly with `/statusline "/path/to/ccgotchi" statusline`.
 
 > Prebuilt downloads are on the [Releases](https://github.com/yunyang906/ccgotchi/releases) page:
 > - **Tray app** — `ccgotchi-app-macos-arm64`, `ccgotchi-app-macos-intel`, `ccgotchi-app-windows-x64`
@@ -123,7 +130,7 @@ Adding a language is a one-line PR: add a match arm to `labels()` in `src/lib.rs
 
 ## Notes / how it works
 
-- Terminal width comes from the `COLUMNS` env var, which Claude Code sets before running the command (v2.1.153+). That's how the pet right-aligns.
+- Terminal width comes from `terminal_width` in the JSON payload (Antigravity CLI) or the `COLUMNS` env var (Claude Code v2.1.153+). That's how the pet right-aligns.
 - Claude Code trims leading whitespace from statusline output ([#29206](https://github.com/anthropics/claude-code/issues/29206)), so right-alignment padding uses braille-blank `U+2800` (not whitespace, survives the trim, renders blank).
 
 ## Credits

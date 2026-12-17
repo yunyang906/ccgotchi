@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  사용량 진행 막대와 애니메이션 ASCII <b>펫</b>이 있는 <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a> <b>상태줄</b> —— 터미널 속 작은 다마고치.
+  사용량 진행 막대와 애니메이션 ASCII <b>펫</b>이 있는 <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a> &amp; <a href="https://antigravity.google/docs/cli/statusline">Antigravity CLI</a>(<code>agy</code>) <b>상태줄</b> —— 터미널 속 작은 다마고치.
 </p>
 
 여유가 있을 때는 펫이 행복하지만, 할당량을 다 써갈수록 시들시들해집니다. 18종의 펫과 숨겨진 **✨ 샤이니(무지개)** 모드.
@@ -16,7 +16,7 @@
   <img src="assets/demo.svg" alt="ccgotchi 상태줄 데모" width="900">
 </p>
 
-Claude Code가 상태줄 명령에 전달하는 JSON을 읽어 한 줄(또는 여러 줄)을 출력합니다. 데몬 없음, 텔레메트리 없음 —— 작은 바이너리 하나뿐입니다.
+Claude Code 또는 Antigravity CLI가 상태줄 명령에 전달하는 JSON을 읽어 한 줄(또는 여러 줄)을 출력합니다. 데몬 없음, 텔레메트리 없음 —— 작은 바이너리 하나뿐입니다.
 
 ## 기능
 
@@ -44,23 +44,30 @@ cargo build --release --workspace
 open build/ccgotchi.app
 ```
 
-실행하면 상태줄이 자동으로 Claude Code에 연결되고 🐈 메뉴 막대 아이콘이 추가됩니다. 메뉴에서: 펫 선택, ✨ 샤이니 전환, 막대 스타일 / 색상 / 언어 변경 —— 변경 사항은 즉시 적용됩니다. "Restore(제거)"로 되돌릴 수 있습니다.
+실행하면 상태줄이 감지된 CLI(Claude Code 및/또는 Antigravity CLI)에 자동으로 연결되고 🐈 메뉴 막대 아이콘이 추가됩니다. 메뉴에서: 펫 선택, ✨ 샤이니 전환, 막대 스타일 / 색상 / 언어 / 연동 도구 변경 —— 변경 사항은 즉시 적용됩니다. "복원(제거)"으로 되돌릴 수 있습니다.
 
 ### CLI (모든 플랫폼)
 
 ```bash
 cargo install --git https://github.com/yunyang906/ccgotchi ccgotchi
-ccgotchi setup       # 상태줄을 ~/.claude/settings.json에 연결
-ccgotchi restore     # 되돌리기 (이전 statusLine 복원)
+ccgotchi setup            # 감지된 CLI(Claude Code / Antigravity CLI)에 자동 연결
+ccgotchi setup agy        # Antigravity CLI(~/.gemini/antigravity-cli/settings.json)만 연결
+ccgotchi setup claude     # Claude Code(~/.claude/settings.json)만 연결
+ccgotchi restore          # 되돌리기 (이전 statusLine 복원)
 ```
 
 `setup`은 다음을 작성합니다(기존 statusLine은 백업됨):
 
-```json
-{ "statusLine": { "type": "command", "command": "ccgotchi statusline", "refreshInterval": 1 } }
-```
+- **Claude Code**(`~/.claude/settings.json`):
+  ```json
+  { "statusLine": { "type": "command", "command": "ccgotchi statusline", "refreshInterval": 1 } }
+  ```
+- **Antigravity CLI**(`~/.gemini/antigravity-cli/settings.json`):
+  ```json
+  { "statusLine": { "type": "command", "command": "ccgotchi statusline", "enabled": true } }
+  ```
 
-`refreshInterval: 1`은 유휴 상태에서도 펫이 계속 애니메이션되도록 합니다. 새 Claude Code 세션을 열면(또는 1초 기다리면) 표시됩니다.
+Claude Code에서는 `refreshInterval: 1`로 유휴 상태에서도 펫이 계속 움직이며, Antigravity CLI에서는 에이전트 상태 변화에 맞춰 자동 갱신됩니다(`agy` 안에서 직접 `/statusline "/path/to/ccgotchi" statusline`으로 설정할 수도 있습니다).
 
 > 사전 빌드된 다운로드는 [Releases](https://github.com/yunyang906/ccgotchi/releases) 페이지에 있습니다:
 > - **트레이 앱** —— `ccgotchi-app-macos-arm64`, `ccgotchi-app-macos-intel`, `ccgotchi-app-windows-x64`
@@ -117,7 +124,7 @@ ccgotchi config             # 현재 설정 출력
 
 ## 참고 / 작동 방식
 
-- 터미널 너비는 `COLUMNS` 환경 변수에서 가져옵니다. Claude Code가 명령 실행 전에 이를 설정합니다(v2.1.153+). 펫의 오른쪽 정렬이 이를 이용합니다.
+- 터미널 너비는 JSON의 `terminal_width`(Antigravity CLI) 또는 `COLUMNS` 환경 변수(Claude Code v2.1.153+)에서 가져옵니다. 펫의 오른쪽 정렬이 이를 이용합니다.
 - Claude Code는 상태줄 출력의 각 줄 앞 공백을 제거하므로([#29206](https://github.com/anthropics/claude-code/issues/29206)), 오른쪽 정렬 패딩에는 점자 공백 `U+2800`을 사용합니다(일반 공백이 아니며 제거를 견디고 공백으로 렌더링됨).
 
 ## 크레딧

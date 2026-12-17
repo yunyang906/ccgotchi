@@ -1,18 +1,18 @@
 //! ccgotchi CLI.
 //!
-//!   ccgotchi statusline        read Claude Code JSON on stdin, print the line
-//!   ccgotchi setup             install into ~/.claude/settings.json
-//!   ccgotchi restore           undo setup (restore previous statusLine)
-//!   ccgotchi config            show current settings
-//!   ccgotchi pet <name>        cat | rabbit | duck | ... | off
-//!   ccgotchi shiny on|off      rainbow (shiny) pet
-//!   ccgotchi barstyle <s>      dots | block | shade | square | slant | battery
+//!   ccgotchi statusline                 read Claude Code or Antigravity JSON on stdin, print the line
+//!   ccgotchi setup [claude|agy|all]     install into detected CLI(s) (or a specific target)
+//!   ccgotchi restore [claude|agy|all]   undo setup (restore previous statusLine)
+//!   ccgotchi config                     show current settings
+//!   ccgotchi pet <name>                 cat | rabbit | duck | ... | off
+//!   ccgotchi shiny on|off               rainbow (shiny) pet
+//!   ccgotchi barstyle <s>               dots | block | shade | square | slant | battery
 //!   ccgotchi barcolor auto|mono
-//!   ccgotchi resetfmt <f>      eta | arrow | paren | cn | off
-//!   ccgotchi modelline <m>     inline | top  (model name on its own line)
-//!   ccgotchi show <seg> on|off model | 5h | 7d | ctx
-//!   ccgotchi petcolor <c>      auto | orange | pink | blue | ...
-//!   ccgotchi lang <l>          en | zh | ja | ko
+//!   ccgotchi resetfmt <f>               eta | arrow | paren | cn | off
+//!   ccgotchi modelline <m>              inline | top  (model name on its own line)
+//!   ccgotchi show <seg> on|off          model | 5h | 7d | ctx
+//!   ccgotchi petcolor <c>               auto | orange | pink | blue | ...
+//!   ccgotchi lang <l>                   en | zh | ja | ko
 //!
 //! For point-and-click config, use the ccgotchi tray app instead.
 
@@ -39,28 +39,52 @@ fn print_config() {
     println!("  lang      = {}", cc::get_lang());
     let segs: Vec<String> = SEGS.iter().map(|s| format!("{}={}", s, on(cc::get_show(s)))).collect();
     println!("  segments  = {}", segs.join(" "));
+    let targets: Vec<String> = cc::Target::ALL
+        .iter()
+        .map(|&t| {
+            let state = if cc::is_installed_for(t) {
+                "installed"
+            } else if t.is_present() {
+                "not installed"
+            } else {
+                "not found"
+            };
+            format!("{} ({})", t.display_name(), state)
+        })
+        .collect();
+    println!("  targets   = {}", targets.join(" · "));
 }
 
 fn help() {
     println!(
-        "ccgotchi — Claude Code statusline with usage bars + an animated pet\n\n\
+        "ccgotchi — Claude Code & Antigravity CLI statusline with usage bars + an animated pet\n\n\
          USAGE:\n  \
-           ccgotchi setup                 install into ~/.claude/settings.json\n  \
-           ccgotchi restore               undo setup\n  \
-           ccgotchi config                show current settings\n  \
-           ccgotchi pet <name>            {pets}\n  \
-           ccgotchi shiny on|off          rainbow (shiny) pet\n  \
-           ccgotchi barstyle <s>          dots|block|shade|square|slant|battery\n  \
+           ccgotchi setup [claude|agy|all]    install into detected CLI(s) (or a specific one)\n  \
+           ccgotchi restore [claude|agy|all]  undo setup (restore previous statusLine)\n  \
+           ccgotchi config                    show current settings\n  \
+           ccgotchi pet <name>                {pets}\n  \
+           ccgotchi shiny on|off              rainbow (shiny) pet\n  \
+           ccgotchi barstyle <s>              dots|block|shade|square|slant|battery\n  \
            ccgotchi barcolor auto|mono\n  \
-           ccgotchi resetfmt <f>          eta|arrow|paren|cn|off\n  \
-           ccgotchi modelline <m>         inline|top (model on its own line)\n  \
-           ccgotchi show <seg> on|off     model|5h|7d|ctx (hide/show a segment)\n  \
-           ccgotchi petcolor <c>          auto|orange|pink|red|yellow|green|cyan|blue|purple|white|gray\n  \
-           ccgotchi lang <l>              en|zh|ja|ko (auto-detected from $LANG)\n  \
-           ccgotchi statusline            (called by Claude Code; reads JSON on stdin)\n\n\
+           ccgotchi resetfmt <f>              eta|arrow|paren|cn|off\n  \
+           ccgotchi modelline <m>             inline|top (model on its own line)\n  \
+           ccgotchi show <seg> on|off         model|5h|7d|ctx (hide/show a segment)\n  \
+           ccgotchi petcolor <c>              auto|orange|pink|red|yellow|green|cyan|blue|purple|white|gray\n  \
+           ccgotchi lang <l>                  en|zh|ja|ko (auto-detected from $LANG)\n  \
+           ccgotchi statusline                (called by Claude Code / Antigravity CLI; reads JSON on stdin)\n\n\
          Tip: install the ccgotchi tray app for a click-to-configure menu.",
         pets = PETS.join("|")
     );
+}
+
+fn parse_targets_arg(arg: Option<&str>) -> Result<Option<Vec<cc::Target>>, String> {
+    match arg {
+        None => Ok(None),
+        Some("all") => Ok(Some(cc::Target::ALL.to_vec())),
+        Some(name) => cc::Target::parse_name(name)
+            .map(|t| Some(vec![t]))
+            .ok_or_else(|| format!("unknown target: {} (options: claude | agy | antigravity | all)", name)),
+    }
 }
 
 fn main() {
@@ -70,21 +94,58 @@ fn main() {
             let mut input = String::new();
             let _ = std::io::stdin().read_to_string(&mut input);
             let v: serde_json::Value = serde_json::from_str(&input).unwrap_or(serde_json::json!({}));
-            let data = cc::parse(&v);
-            println!("{}", cc::format_statusline(&data, cc::now_unix()));
+            let now = cc::now_unix();
+            let data = cc::parse_at(&v, now);
+            println!("{}", cc::format_statusline(&data, now));
         }
         Some("setup") => {
             let exe = std::env::current_exe()
                 .ok()
                 .and_then(|p| p.to_str().map(String::from))
                 .unwrap_or_else(|| "ccgotchi".to_string());
-            cc::install_statusline(&exe);
-            println!("✅ Installed ccgotchi into {}", cc::claude_settings_path().display());
-            println!("   Open a new Claude Code session (or wait a second) to see it.");
+            let targets = match parse_targets_arg(args.get(2).map(|s| s.as_str())) {
+                Ok(Some(ts)) => {
+                    for &t in &ts {
+                        cc::install_statusline_for(t, &exe);
+                    }
+                    ts
+                }
+                Ok(None) => cc::install_detected_statuslines(&exe),
+                Err(msg) => {
+                    eprintln!("{msg}");
+                    std::process::exit(1);
+                }
+            };
+            for t in &targets {
+                println!(
+                    "✅ Installed ccgotchi for {} ({})",
+                    t.display_name(),
+                    t.settings_path().display()
+                );
+            }
+            println!("   Open a new session (or wait a second) to see it.");
         }
         Some("restore") => {
-            cc::restore_statusline();
-            println!("✅ Restored the previous statusLine.");
+            let targets = match parse_targets_arg(args.get(2).map(|s| s.as_str())) {
+                Ok(Some(ts)) => {
+                    for &t in &ts {
+                        cc::restore_statusline_for(t);
+                    }
+                    ts
+                }
+                Ok(None) => cc::restore_all_statuslines(),
+                Err(msg) => {
+                    eprintln!("{msg}");
+                    std::process::exit(1);
+                }
+            };
+            for t in &targets {
+                println!(
+                    "✅ Restored previous statusLine for {} ({})",
+                    t.display_name(),
+                    t.settings_path().display()
+                );
+            }
         }
         Some("config") | Some("doctor") => print_config(),
         Some("pet") => match args.get(2).map(|s| s.as_str()) {

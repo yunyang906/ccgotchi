@@ -1,5 +1,6 @@
-// ccgotchi — menu-bar tray app. Click to configure the Claude Code pet
-// statusline; on launch it wires the statusline into ~/.claude/settings.json.
+// ccgotchi — menu-bar tray app. Click to configure the Claude Code &
+// Antigravity CLI pet statusline; on launch it wires the statusline into
+// every detected CLI's settings.json.
 // The whole menu is localized and rebuilt in the current language on any change.
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 
@@ -43,6 +44,7 @@ fn t(lang: &str, key: &str) -> &'static str {
         "color_mono" => match lang { "zh" => "配色:单色 · 点击切彩色", "ja" => "色:モノ", "ko" => "색: 모노", _ => "bar color: mono · click for color" },
         "ml_inline" => match lang { "zh" => "模型:同行 · 点击改独立行", "ja" => "モデル:同じ行", "ko" => "모델: 같은 줄", _ => "model: inline · click for own line" },
         "ml_top" => match lang { "zh" => "模型:独立一行 · 点击改同行", "ja" => "モデル:独立行", "ko" => "모델: 독립 줄", _ => "model: own line · click for inline" },
+        "targets" => match lang { "zh" => "接入工具", "ja" => "対象ツール", "ko" => "연동 도구", _ => "Targets" },
         "reinstall" => match lang { "zh" => "重装状态栏", "ja" => "再インストール", "ko" => "재설치", _ => "Reinstall statusline" },
         "restore" => match lang { "zh" => "卸载还原", "ja" => "アンインストール", "ko" => "복원(제거)", _ => "Restore (uninstall)" },
         "about" => match lang { "zh" => "关于 ccgotchi…", "ja" => "ccgotchi について…", "ko" => "ccgotchi 정보…", _ => "About ccgotchi…" },
@@ -183,6 +185,25 @@ fn build_menu(app: &AppHandle, lang: &str) -> tauri::Result<Menu<Wry>> {
         &LANGS.iter().map(|(k, native)| (k.to_string(), native.to_string())).collect::<Vec<_>>(),
     )?;
 
+    // Targets: per-CLI install/restore toggles (✓ = wired)
+    let target_items: Vec<MenuItem<Wry>> = cc::Target::ALL
+        .iter()
+        .map(|&target| {
+            let m = if cc::is_installed_for(target) { "✓ " } else { "    " };
+            MenuItem::with_id(
+                app,
+                format!("target_{}", target.id()),
+                format!("{}{}", m, target.display_name()),
+                true,
+                None::<&str>,
+            )
+            .expect("menu item")
+        })
+        .collect();
+    let target_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> =
+        target_items.iter().map(|m| m as &dyn tauri::menu::IsMenuItem<Wry>).collect();
+    let targets = Submenu::with_items(app, t(lang, "targets"), true, &target_refs)?;
+
     let shiny = MenuItem::with_id(
         app, "shiny_toggle",
         t(lang, if cc::get_pet_shiny() { "shiny_on" } else { "shiny_off" }),
@@ -209,7 +230,7 @@ fn build_menu(app: &AppHandle, lang: &str) -> tauri::Result<Menu<Wry>> {
         app,
         &[
             &pet, &petcolor, &shiny, &style, &color, &segments, &modelline, &reset, &language,
-            &sep1, &reinstall, &restore, &about, &sep2, &quit,
+            &sep1, &targets, &reinstall, &restore, &about, &sep2, &quit,
         ],
     )
 }
@@ -239,7 +260,7 @@ fn main() {
     tauri::Builder::default()
         .setup(|app| {
             if let Some(cli) = cli_path() {
-                cc::install_statusline(&cli);
+                cc::install_detected_statuslines(&cli);
             }
             let ah = app.app_handle();
             let menu = build_menu(&ah, &cc::get_lang())?;
@@ -276,10 +297,12 @@ fn main() {
                         }
                         "reinstall" => {
                             if let Some(cli) = cli_path() {
-                                cc::install_statusline(&cli);
+                                cc::install_detected_statuslines(&cli);
                             }
                         }
-                        "uninstall" => cc::restore_statusline(),
+                        "uninstall" => {
+                            cc::restore_all_statuslines();
+                        }
                         "shiny_toggle" => cc::set_pet_shiny(!cc::get_pet_shiny()),
                         "color_toggle" => {
                             let mono = cc::get_bar_color() != "mono";
@@ -302,6 +325,14 @@ fn main() {
                                 cc::set_show(seg, !cc::get_show(seg)); // toggle
                             } else if let Some(k) = other.strip_prefix("lang_") {
                                 cc::set_lang(k);
+                            } else if let Some(k) = other.strip_prefix("target_") {
+                                if let Some(target) = cc::Target::parse_name(k) {
+                                    if cc::is_installed_for(target) {
+                                        cc::restore_statusline_for(target);
+                                    } else if let Some(cli) = cli_path() {
+                                        cc::install_statusline_for(target, &cli);
+                                    }
+                                }
                             } else {
                                 return;
                             }

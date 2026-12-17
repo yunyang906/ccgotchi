@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  使用量プログレスバーとアニメーションする ASCII <b>ペット</b>付きの <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a> <b>ステータスライン</b> —— ターミナルの中の小さなたまごっち。
+  使用量プログレスバーとアニメーションする ASCII <b>ペット</b>付きの <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a> &amp; <a href="https://antigravity.google/docs/cli/statusline">Antigravity CLI</a>（<code>agy</code>）<b>ステータスライン</b> —— ターミナルの中の小さなたまごっち。
 </p>
 
 余裕があるうちはペットは元気ですが、クォータを使い切るにつれて元気がなくなります。18 種類、さらに隠し要素の **✨ シャイニー（虹色）** モード。
@@ -16,7 +16,7 @@
   <img src="assets/demo.svg" alt="ccgotchi ステータスライン デモ" width="900">
 </p>
 
-Claude Code がステータスラインコマンドに渡す JSON を読み取り、1 行（または複数行）を出力します。デーモンなし、テレメトリなし —— 小さなバイナリ 1 つだけ。
+Claude Code または Antigravity CLI がステータスラインコマンドに渡す JSON を読み取り、1 行（または複数行）を出力します。デーモンなし、テレメトリなし —— 小さなバイナリ 1 つだけ。
 
 ## 機能
 
@@ -44,23 +44,30 @@ cargo build --release --workspace
 open build/ccgotchi.app
 ```
 
-起動するとステータスラインが自動的に Claude Code に組み込まれ、🐈 メニューバーアイコンが追加されます。メニューから：ペットを選ぶ、✨ シャイニーを切り替える、バーのスタイル / 色 / 言語を変更 —— 変更は即座に反映されます。「Restore（アンインストール）」で元に戻せます。
+起動するとステータスラインが自動的に検出された CLI（Claude Code / Antigravity CLI）に組み込まれ、🐈 メニューバーアイコンが追加されます。メニューから：ペットを選ぶ、✨ シャイニーを切り替える、バーのスタイル / 色 / 言語 / 対象ツールを変更 —— 変更は即座に反映されます。「アンインストール」で元に戻せます。
 
 ### CLI（全プラットフォーム）
 
 ```bash
 cargo install --git https://github.com/yunyang906/ccgotchi ccgotchi
-ccgotchi setup       # ステータスラインを ~/.claude/settings.json に組み込む
-ccgotchi restore     # 元に戻す（以前の statusLine を復元）
+ccgotchi setup            # 検出された CLI（Claude Code / Antigravity CLI）に自動組み込み
+ccgotchi setup agy        # Antigravity CLI（~/.gemini/antigravity-cli/settings.json）のみ
+ccgotchi setup claude     # Claude Code（~/.claude/settings.json）のみ
+ccgotchi restore          # 元に戻す（以前の statusLine を復元）
 ```
 
 `setup` は次を書き込みます（既存の statusLine はバックアップされます）：
 
-```json
-{ "statusLine": { "type": "command", "command": "ccgotchi statusline", "refreshInterval": 1 } }
-```
+- **Claude Code**（`~/.claude/settings.json`）：
+  ```json
+  { "statusLine": { "type": "command", "command": "ccgotchi statusline", "refreshInterval": 1 } }
+  ```
+- **Antigravity CLI**（`~/.gemini/antigravity-cli/settings.json`）：
+  ```json
+  { "statusLine": { "type": "command", "command": "ccgotchi statusline", "enabled": true } }
+  ```
 
-`refreshInterval: 1` により、アイドル時もペットがアニメーションし続けます。新しい Claude Code セッションを開く（または 1 秒待つ）と表示されます。
+Claude Code では `refreshInterval: 1` によりアイドル時もペットが動き続けます。Antigravity CLI ではエージェントの状態変化に合わせて更新されます（`agy` 内で `/statusline "/path/to/ccgotchi" statusline` と実行することもできます）。
 
 > ビルド済みのダウンロードは [Releases](https://github.com/yunyang906/ccgotchi/releases) ページにあります：
 > - **トレイアプリ** —— `ccgotchi-app-macos-arm64`、`ccgotchi-app-macos-intel`、`ccgotchi-app-windows-x64`
@@ -117,7 +124,7 @@ ccgotchi config             # 現在の設定を表示
 
 ## 補足 / 仕組み
 
-- ターミナルの幅は `COLUMNS` 環境変数から取得します。Claude Code はコマンド実行前にこれを設定します（v2.1.153+）。ペットの右寄せはこれを利用しています。
+- ターミナルの幅は JSON の `terminal_width`（Antigravity CLI）または `COLUMNS` 環境変数（Claude Code v2.1.153+）から取得します。ペットの右寄せはこれを利用しています。
 - Claude Code はステータスライン出力の各行の先頭の空白を削除します（[#29206](https://github.com/anthropics/claude-code/issues/29206)）。そのため右寄せのパディングには点字の空白 `U+2800` を使用しています（通常の空白ではなく、削除を生き延び、空白として表示されます）。
 
 ## クレジット

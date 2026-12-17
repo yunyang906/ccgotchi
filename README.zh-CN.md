@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  一个带用量进度条和动画 ASCII <b>萌宠</b>的 <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a> <b>状态栏</b> —— 你终端里的电子宠物。
+  一个带用量进度条和动画 ASCII <b>萌宠</b>的 <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a> &amp; <a href="https://antigravity.google/docs/cli/statusline">Antigravity CLI</a>（<code>agy</code>）<b>状态栏</b> —— 你终端里的电子宠物。
 </p>
 
 额度还充裕时萌宠开心，额度快烧光时它就蔫了。18 种宠物，外加隐藏的 **✨ 七彩（shiny）** 模式。
@@ -16,11 +16,11 @@
   <img src="assets/demo.svg" alt="ccgotchi 状态栏演示" width="900">
 </p>
 
-它读取 Claude Code 传给状态栏命令的 JSON，输出一行（或多行）。无后台进程、无遥测 —— 就一个小小的二进制。
+它读取 Claude Code 或 Antigravity CLI 传给状态栏命令的 JSON，输出一行（或多行）。无后台进程、无遥测 —— 就一个小小的二进制。
 
 ## 功能
 
-- **用量进度条**：**5 小时**和 **7 天（周）**额度窗口（Pro/Max），并显示**重置倒计时**。
+- **用量进度条**：**5 小时**和 **7 天（周）**额度窗口（Pro/Max/Ultra），并显示**重置倒计时**；在 Antigravity CLI 下会按当前模型自动匹配对应的额度池（`gemini-*` / `3p-*`）。
 - **上下文窗口**进度条（API 模式同样可用 —— API 模式没有 5h/周窗口，那两段会自动省略）。
 - **右侧常驻动画萌宠**：表情/健康 = `100 − 你用得最多的那个窗口`，随你的使用实时变化。会眨眼、动嘴，每秒重绘一次。
 - **18 种宠物**（Claude Buddy 全家桶）：cat、chonk、rabbit、duck、goose、owl、penguin、turtle、snail、dragon、octopus、axolotl、ghost、robot、blob、cactus、mushroom、capybara。
@@ -44,23 +44,30 @@ cargo build --release --workspace
 open build/ccgotchi.app
 ```
 
-启动后会自动把状态栏接入 Claude Code，并在菜单栏加一个 🐈 图标。从菜单里：选宠物、开关 ✨ 七彩、改进度条样式 / 颜色 / 语言 —— 改动实时生效。点「Restore（卸载）」即可还原。
+启动后会自动把状态栏接入已安装的终端工具（Claude Code 与/或 Antigravity CLI），并在菜单栏加一个 🐈 图标。从菜单里：选宠物、开关 ✨ 七彩、改进度条样式 / 颜色 / 语言，或在「接入工具」里分别开关 —— 改动实时生效。点「卸载还原」即可还原。
 
 ### CLI（任意平台）
 
 ```bash
 cargo install --git https://github.com/yunyang906/ccgotchi ccgotchi
-ccgotchi setup       # 把状态栏写入 ~/.claude/settings.json
-ccgotchi restore     # 还原（恢复你之前的 statusLine）
+ccgotchi setup            # 自动检测并接入 Claude Code 和/或 Antigravity CLI
+ccgotchi setup agy        # 仅接入 Antigravity CLI（~/.gemini/antigravity-cli/settings.json）
+ccgotchi setup claude     # 仅接入 Claude Code（~/.claude/settings.json）
+ccgotchi restore          # 还原（恢复你之前的 statusLine）
 ```
 
 `setup` 会写入（并备份已有的 statusLine）：
 
-```json
-{ "statusLine": { "type": "command", "command": "ccgotchi statusline", "refreshInterval": 1 } }
-```
+- **Claude Code**（`~/.claude/settings.json`）：
+  ```json
+  { "statusLine": { "type": "command", "command": "ccgotchi statusline", "refreshInterval": 1 } }
+  ```
+- **Antigravity CLI**（`~/.gemini/antigravity-cli/settings.json`）：
+  ```json
+  { "statusLine": { "type": "command", "command": "ccgotchi statusline", "enabled": true } }
+  ```
 
-`refreshInterval: 1` 让宠物在空闲时也能持续动起来。新开一个 Claude Code 会话（或等一秒）即可看到。
+Claude Code 中 `refreshInterval: 1` 让宠物在空闲时也能持续动起来；Antigravity CLI 会在状态变化时自动刷新。新开一个会话（或等一秒）即可看到；在 `agy` 里也可以直接输入 `/statusline "/path/to/ccgotchi" statusline` 启用。
 
 > 预编译下载见 [Releases](https://github.com/yunyang906/ccgotchi/releases) 页面:
 > - **托盘应用** —— `ccgotchi-app-macos-arm64`、`ccgotchi-app-macos-intel`、`ccgotchi-app-windows-x64`
@@ -117,7 +124,7 @@ ccgotchi config             # 打印当前配置
 
 ## 说明 / 原理
 
-- 终端宽度来自 `COLUMNS` 环境变量 —— Claude Code 在运行命令前会设置它（v2.1.153+）。宠物靠它右对齐。
+- 终端宽度优先取 JSON 里的 `terminal_width`（Antigravity CLI），否则取 `COLUMNS` 环境变量（Claude Code v2.1.153+）。宠物靠它右对齐。
 - Claude Code 会裁掉状态栏输出每行的行首空白（[#29206](https://github.com/anthropics/claude-code/issues/29206)），所以右对齐的填充用的是盲文空白 `U+2800`（不是普通空格，能扛过裁剪，且渲染为空白）。
 
 ## 致谢
